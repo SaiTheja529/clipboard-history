@@ -4,9 +4,49 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test --test-force-exit test/*.test.js"
+    "test": "node --test --test-force-exit test/*.test.js",
+    "dist": "electron-builder --mac --publish never"
   },
-  "dependencies": {
-    "electron": "^45.5.0"
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  },
+  "description": "Menu bar clipboard history for Mac: text, images and screenshots",
+  "private": true,
+  "build": {
+    "appId": "app.clipboardhistory.mac",
+    "productName": "Clipboard History",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**",
+      "renderer/**",
+      "package.json"
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png",
+      "minimumSystemVersion": "13.0",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "LSUIElement": true,
+        "NSDesktopFolderUsageDescription": "Clipboard History reads new screenshots from your Desktop folder to add them to your history.",
+        "NSDocumentsFolderUsageDescription": "Clipboard History reads new screenshots from your Documents folder to add them to your history.",
+        "NSDownloadsFolderUsageDescription": "Clipboard History reads new screenshots from your Downloads folder to add them to your history."
+      }
+    }
   }
 }

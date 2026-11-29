@@ -4,21 +4,22 @@ A menu bar app for Mac that remembers what you copy, so you can get it back late
 
 ## What you need
 
-- A Mac. Windows isn't supported yet.
-- [Node.js](https://nodejs.org) version 22.12 or newer.
+A Mac with **macOS 13 or newer** (Apple chip or Intel). Windows isn't supported.
 
-## Install and start
+## Install
 
-In Terminal, go to the project folder, then run:
+1. Open `Clipboard History-1.0.0-universal.dmg`.
+2. Drag **Clipboard History** onto **Applications**.
+3. Open it from Applications. The first time, macOS blocks it because Apple hasn't checked this app. Close the message **without** moving the app to the Trash.
+4. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. Confirm, and enter your Mac password if asked. The button stays for about an hour after step 3. If it's gone, repeat step 3.
 
-```bash
-npm install     # first time only
-npm start
-```
+Only do this if you trust the person who gave you the file.
 
-A 📋 icon appears in the menu bar. The app has no Dock icon and opens no window until you ask for it.
+A 📋 icon appears in the menu bar. The app has no Dock icon and opens no window until you ask for it. To quit, click 📋 and choose **Quit**.
 
-Keep the Terminal window open while you use the app. To quit, click 📋 and choose **Quit**, or press **Ctrl+C** in Terminal.
+- **Start automatically:** add Clipboard History in **System Settings → General → Login Items**.
+- **Update:** quit the app, then drag the new version onto Applications and replace the old one. macOS may ask for the steps above, and for folder access, again.
+- **Remove:** quit the app and drag it to the Trash. To erase your history too, see [Privacy](#privacy).
 
 ## How to use it
 
@@ -72,14 +73,29 @@ New screenshots are added while the app is running, from the folder your Mac sav
 - Keeps the newest 100 text items and 50 pictures. Pinned items don't count.
 - Pictures over 20 MB are skipped.
 - Copied files are not kept.
-- The app doesn't paste for you or start when you log in.
+- The app doesn't paste for you, and doesn't update itself.
 
 ## Troubleshooting
 
 | Problem | What to try |
 |---|---|
-| Nothing seems to happen after `npm start` | Look for 📋 in the menu bar. Only one copy can run, so a second one closes at once. Quit the first before starting again. |
-| Cmd+Shift+H does nothing | Use 📋 → **Show history**. Check Terminal for a message about the shortcut, and quit other apps that might use it. |
-| Screenshots don't appear | Open **System Settings → Privacy & Security → Files and Folders**, allow folder access for your terminal app, then restart the app. |
+| Nothing seems to happen when you open the app | Look for 📋 in the menu bar. Only one copy can run, so a second one closes at once. |
+| Cmd+Shift+H does nothing | Use 📋 → **Show history**, and quit other apps that might use the same keys. |
+| Screenshots don't appear | Open **System Settings → Privacy & Security → Files and Folders**, allow folder access for **Clipboard History**, then restart the app. If you run it from the code, allow your terminal app instead. |
 | The 📋 menu says "Screenshots unavailable" | Allow folder access as above. |
 | Something you copied is missing | It may be marked secret, be over 20 MB, or be a file. |
+
+## For developers
+
+You need [Node.js](https://nodejs.org) 22.12 or newer. In the project folder:
+
+```bash
+npm install      # first time only
+npm start        # run from the code; keep Terminal open, Ctrl+C quits
+npm test         # automated tests
+npm run dist     # build the installer into the dist folder
+```
+
+The installed app and the code version share the same history, so only one can run at a time.
+
+The installer has a free local signature, not Apple's approval. Removing the **Open Anyway** step needs an Apple Developer account, signing and notarisation.
