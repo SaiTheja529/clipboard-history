@@ -35,3 +35,21 @@
 - "Copy Image" in a browser.
 - A real password manager copy.
 - The translucent background, and the popup over a full-screen app.
+
+## After the final review (2026-11-29)
+
+A large TIFF picture left on the clipboard was too costly, so the app now reads the contents only when the clipboard change number moves.
+
+| On the clipboard, unchanged | Before: app, one core | Before: longest pause | After: app + helper, one core | After: longest pause |
+|---|---|---|---|---|
+| Text | 1.5% | 2 ms | 1.1% + 0.5% | 2 ms |
+| 5 MP picture | 36% | 43 ms | 0.6% + 0.2% | 2 ms |
+| 12 MP photo | 56% | 109 ms | 0.7% + 0.2% | 3 ms |
+| 24 MP photo | 72% | 216 ms | 0.4% + 0.2% | 2 ms |
+
+- The helper used 13 to 31 MB of memory. Run very fast for 25,000 rounds, its memory stayed near 19 MB.
+- On the real clipboard: a marked secret was not recorded, quick copies were all recorded, and recording carried on after the helper was killed.
+- The helper ended within 0.3 s after an abrupt quit and after a crash (3 times each).
+- 76 automated tests passed in 10 runs in a row. The 35 whole-app checks passed twice.
+- The strengthened duplicate-picture test fails when the protection is removed.
+- The test pictures were made up. A real photo from Photos or Preview was not tried.

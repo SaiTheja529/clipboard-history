@@ -14,7 +14,7 @@
 
 - No new libraries.
 - Electron 45 clipboard calls (`has`, `read`, `readText`, `write`, `writeText`) return Promises. Always `await` them.
-- Clipboard is checked every `500` ms.
+- Clipboard is checked every `500` ms; its contents are read only when the change number from `src/change-counter.js` has moved, or on every check if there is no number (added after the final review).
 - Secret marks: `org.nspasteboard.ConcealedType`, `org.nspasteboard.TransientType`.
 - Limits: `100` unpinned text items, `50` unpinned images, images over `20 * 1024 * 1024` bytes skipped. Pinned items don't count.
 - Files in the screenshot folder are never changed, moved or deleted.

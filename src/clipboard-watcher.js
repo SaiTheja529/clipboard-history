@@ -5,8 +5,12 @@ const crypto = require('crypto');
 const SECRET_MARKS = ['org.nspasteboard.ConcealedType', 'org.nspasteboard.TransientType'];
 const rawFormat = (type) => `electron application/osclipboard;format="${type}"`;
 
-function createClipboardWatcher({ clipboard, decode, history, intervalMs = 500 }) {
+// changeCount gives the clipboard's change number, or null if it isn't known.
+function createClipboardWatcher({
+  clipboard, decode, history, intervalMs = 500, changeCount = () => null,
+}) {
   let lastKey = null;
+  let lastCount = null;
   let queue = Promise.resolve();
   let running = false;
   let timer;
@@ -58,15 +62,18 @@ function createClipboardWatcher({ clipboard, decode, history, intervalMs = 500 }
   }
 
   const checkOnce = () => exclusive(async () => {
+    // Taken before reading, so a change made during the read is seen next time.
+    const count = changeCount();
+    if (count !== null && count === lastCount) return;
     const found = await snapshot();
-    if (!found) return;
+    if (!found) return; // the content may still be arriving, so look again
     if (found.secret) {
       lastKey = null;
-      return;
+    } else if (found.key !== lastKey) {
+      record(found);
+      lastKey = found.key;
     }
-    if (found.key === lastKey) return;
-    record(found);
-    lastKey = found.key;
+    lastCount = count;
   });
 
   async function remember() {

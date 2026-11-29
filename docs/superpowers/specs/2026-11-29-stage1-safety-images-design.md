@@ -34,13 +34,14 @@ The three stages, in order:
 |---|---|---|
 | Capturing screenshots | Clipboard only (misses normal screenshots). Clipboard plus screenshot folder (needs folder access). The app takes its own screenshots (needs screen recording access, repeats what macOS does). | **Clipboard plus screenshot folder.** You picked this. |
 | Storing images | Separate image files plus the history list. Images inside the history list (the list gets huge and is rewritten on every copy). A database (new library to install). | **Separate files.** Proposed, no change requested. |
+| Large pictures left on the clipboard | A: read only when the change number moves (needs a helper process). B: check pictures less often (still costly, new pictures can be late). C: leave it. | **A.** You picked this after the review. |
 | Popup layout | A: single column (images take height, fewer items fit). B: list with large preview (wider window). C: bottom shelf (fewest items on screen). | **B, in violet.** You picked this from the mockups. |
 
 ## How it behaves
 
 ### Recording from the clipboard
 
-- Checked every half second, as now.
+- Checked every half second. The contents are read only when the Mac's clipboard change number has moved. A small helper (the built-in `osascript` tool) reports that number and never reads the contents. If the helper stops, the contents are read on every check. *Changed after the review: reading a large TIFF picture every half second used up to 72% of a processor core. You approved this.*
 - If it is marked `org.nspasteboard.ConcealedType` or `org.nspasteboard.TransientType` (secret or temporary), nothing is saved.
 - Otherwise, if it has plain text, a text item is saved. So spreadsheet cells, which carry both text and a picture, stay text.
 - Otherwise, if it has an image, an image item is saved.
@@ -101,6 +102,7 @@ The three stages, in order:
 | `src/history.js` | The list, limits, saving and image files |
 | `src/clipboard-watcher.js` | Deciding what to record from the clipboard |
 | `src/screenshot-watcher.js` | Watching the screenshot folder |
+| `src/change-counter.js` | The helper that reports the clipboard change number |
 | `preload.js`, `renderer/` | Popup, including image rows (the page's security rule must allow preview images) |
 | `test/` | Automated tests, run with `npm test` using Node's built-in tester |
 
@@ -126,5 +128,6 @@ These come from documentation or general macOS knowledge and haven't been tried 
 
 ## Known limits
 
+- Each large picture is still read once when first copied, which can pause the app briefly (up to about 0.2 s for a 24-megapixel photo).
 - A password copied from an ordinary note or web page carries no secret mark and will be saved.
 - Passwords already in your history stay until you delete them or use "Clear history" (unpinned items).

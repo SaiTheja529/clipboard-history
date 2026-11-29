@@ -101,8 +101,11 @@ test('an image written from history is not recorded again', async () => {
   const { clipboard, watcher, history } = setup();
   clipboard.set({ png: Buffer.from('original') }); await watcher.checkOnce();
   clipboard.set({ text: 'other' }); await watcher.checkOnce();
-  const write = async () => { await sleep(10); clipboard.set({ png: Buffer.from('re-encoded') }); };
-  await Promise.all([watcher.writeAndRemember(write), watcher.checkOnce()]);
+  // The picture reaches the clipboard before the write has finished.
+  const write = async () => { clipboard.set({ png: Buffer.from('re-encoded') }); await sleep(20); };
+  const writing = watcher.writeAndRemember(write);
+  await sleep(5);
+  await Promise.all([writing, watcher.checkOnce()]);
   await watcher.checkOnce();
   assert.strictEqual(history.items().length, 2);
 });
@@ -129,4 +132,81 @@ test('a failed write does not block later checks', async () => {
   clipboard.set({ text: 'x' });
   await watcher.checkOnce();
   assert.deepStrictEqual(texts(), ['x']);
+});
+
+// A change number lets the watcher skip reading a clipboard that has not changed.
+function counted(first = 1) {
+  const change = { number: first, reads: 0 };
+  const made = setup({ changeCount: () => change.number });
+  const readText = made.clipboard.readText;
+  made.clipboard.readText = async () => { change.reads++; return readText(); };
+  return { ...made, change };
+}
+
+test('an unchanged clipboard is not read again', async () => {
+  const { clipboard, watcher, texts, change } = counted();
+  clipboard.set({ text: 'a' });
+  for (let n = 0; n < 3; n++) await watcher.checkOnce();
+  assert.strictEqual(change.reads, 1);
+  clipboard.set({ text: 'b' }); change.number = 2;
+  await watcher.checkOnce();
+  assert.strictEqual(change.reads, 2);
+  assert.deepStrictEqual(texts(), ['b', 'a']);
+});
+
+test('an unchanged secret is not read again', async () => {
+  const { clipboard, watcher, change, history } = counted();
+  clipboard.set({ text: 's', marks: new Set([CONCEALED]) });
+  let checks = 0;
+  const has = clipboard.has;
+  clipboard.has = async (format) => { checks++; return has(format); };
+  await watcher.checkOnce();
+  const first = checks;
+  await watcher.checkOnce();
+  assert.strictEqual(checks, first);
+  assert.strictEqual(change.reads, 0);
+  assert.strictEqual(history.items().length, 0);
+});
+
+test('without a change number every check reads', async () => {
+  const { clipboard, watcher, change } = counted(null);
+  clipboard.set({ text: 'a' });
+  for (let n = 0; n < 3; n++) await watcher.checkOnce();
+  assert.strictEqual(change.reads, 3);
+});
+
+test('an empty read is tried again, as the content may still be arriving', async () => {
+  const { clipboard, watcher, texts } = counted();
+  await watcher.checkOnce();
+  clipboard.set({ text: 'late' });
+  await watcher.checkOnce();
+  assert.deepStrictEqual(texts(), ['late']);
+});
+
+test('a failed read is tried again with the same number', async () => {
+  const { clipboard, watcher, texts } = counted();
+  clipboard.set({ text: 'a' });
+  const readText = clipboard.readText;
+  let failed = false;
+  clipboard.readText = async () => {
+    if (!failed) { failed = true; throw new Error('busy'); }
+    return readText();
+  };
+  await assert.rejects(watcher.checkOnce());
+  await watcher.checkOnce();
+  assert.deepStrictEqual(texts(), ['a']);
+});
+
+test('a change during a read is picked up next time', async () => {
+  const { clipboard, watcher, texts, change } = counted();
+  clipboard.set({ text: 'a' });
+  const readText = clipboard.readText;
+  clipboard.readText = async () => {
+    const text = await readText();
+    if (change.number === 1) { change.number = 2; clipboard.set({ text: 'b' }); }
+    return text;
+  };
+  await watcher.checkOnce();
+  await watcher.checkOnce();
+  assert.deepStrictEqual(texts(), ['b', 'a']);
 });

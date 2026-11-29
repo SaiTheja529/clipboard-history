@@ -7,11 +7,12 @@ const fs = require('fs');
 const { createHistory } = require('./src/history');
 const { createDecoder } = require('./src/image');
 const { createClipboardWatcher } = require('./src/clipboard-watcher');
+const { createChangeCounter } = require('./src/change-counter');
 const screenshots = require('./src/screenshot-watcher');
 
 const SHORTCUT = 'CommandOrControl+Shift+H';
 
-let history, clipboardWatcher, screenshotWatcher;
+let history, changeCounter, clipboardWatcher, screenshotWatcher;
 let tray, win;
 
 function createWindow() {
@@ -158,7 +159,11 @@ function start() {
   history = createHistory({ dir: app.getPath('userData') });
   history.load();
   const decode = createDecoder(nativeImage);
-  clipboardWatcher = createClipboardWatcher({ clipboard, decode, history });
+  changeCounter = createChangeCounter();
+  changeCounter.start();
+  clipboardWatcher = createClipboardWatcher({
+    clipboard, decode, history, changeCount: changeCounter.count,
+  });
   createWindow();
   createTray();
   if (!globalShortcut.register(SHORTCUT, toggleWindow)) {
@@ -176,5 +181,6 @@ app.on('window-all-closed', (e) => e.preventDefault()); // keep running in tray
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
   clipboardWatcher?.stop();
+  changeCounter?.stop();
   screenshotWatcher?.stop();
 });

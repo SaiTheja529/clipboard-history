@@ -79,11 +79,16 @@ async function boot({
     isScreenshot: async () => false,
     createScreenshotWatcher: () => ({ start: async () => screenshots, stop() {} }),
   };
+  // No real helper process in these tests: the clipboard is read on every check.
+  const counterModule = {
+    createChangeCounter: () => ({ start() {}, stop() {}, count: () => null }),
+  };
   const realLoad = Module._load;
   const realWarn = console.warn;
   Module._load = function (request, ...rest) {
     if (request === 'electron') return electron;
     if (request === './src/screenshot-watcher') return screenshotModule;
+    if (request === './src/change-counter') return counterModule;
     return realLoad.call(this, request, ...rest);
   };
   console.warn = (...a) => s.warnings.push(a.join(' '));
