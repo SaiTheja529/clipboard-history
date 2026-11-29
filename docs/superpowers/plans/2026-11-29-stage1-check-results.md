@@ -22,7 +22,7 @@
 
 ## Whole-app check (2026-11-29)
 
-- **Automated tests:** 61 pass, 0 fail.
+- **Automated tests:** 62 pass, 0 fail, in 25 runs in a row. An earlier run failed once: the folder watcher missed a file written just after it started. Fixed with a second look after one second, and covered by a test.
 - **Backup:** `history.json` was copied to `history.before-stage1.json` in the app's data folder before the new version used it.
 - **Real Electron, separate data folder, stand-in Desktop:** 35 of 35 checks passed. Covered: recording text, images and screenshots; skipping a marked secret; ignoring unmarked pictures; leaving the folder untouched; every key, button and filter; single and double click; returning to the previous app; no duplicate after copying from history; the 50-image limit; no page errors.
 - **Speed:** with a full history, the list reached the popup in 3 ms. Drawing time was not measured.

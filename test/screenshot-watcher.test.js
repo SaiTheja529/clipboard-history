@@ -66,6 +66,15 @@ test('a new marked PNG is recorded as a screenshot', async (t) => {
   assert.strictEqual(history.items()[0].source, 'screenshot');
 });
 
+// A Mac folder watcher can miss changes made just after it starts.
+test('a screenshot taken before folder notices begin is still recorded', async (t) => {
+  t.mock.method(fs, 'watch', () => ({ on() {}, close() {} }));
+  const { history, put } = await setup(t);
+  put('Screenshot early.png');
+  await until(() => history.items().length);
+  assert.strictEqual(history.items().length, 1);
+});
+
 test('files already there are ignored', async (t) => {
   const { history, put } = await setup(t, {
     before: (dir) => fs.writeFileSync(path.join(dir, 'old.png'), 'old'),

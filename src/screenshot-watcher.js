@@ -26,11 +26,12 @@ const isScreenshot = (filePath, exec) =>
   exec('/usr/bin/xattr', ['-p', SCREENSHOT_MARK, filePath]).then(() => true, () => false);
 
 function createScreenshotWatcher({
-  dir, history, decode, isScreenshot: marked, settleMs = 300,
+  dir, history, decode, isScreenshot: marked, settleMs = 300, catchUpMs = 1000,
 }) {
   const handled = new Set(); // file ids, so a rename isn't seen as a new file
   let startedAt = 0;
   let folderWatcher;
+  let catchUp;
 
   const statOf = (file) => fs.promises.stat(file).catch(() => null);
   const pause = () => new Promise((r) => setTimeout(r, settleMs));
@@ -90,12 +91,15 @@ function createScreenshotWatcher({
         startedAt = Date.now();
         folderWatcher = fs.watch(dir, scan);
         folderWatcher.on('error', (err) => console.error('Stopped watching screenshots:', err.code));
+        // Notices take a moment to begin, so look once more for anything missed.
+        catchUp = setTimeout(scan, catchUpMs);
         return true;
       } catch {
         return false;
       }
     },
     stop() {
+      clearTimeout(catchUp);
       folderWatcher?.close();
       folderWatcher = null;
     },
