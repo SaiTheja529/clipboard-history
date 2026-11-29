@@ -173,6 +173,10 @@ function start() {
   watchScreenshots(decode).catch((err) => console.error('Screenshots failed:', err.message));
 }
 
+// The installed app is called "Clipboard History" but keeps using the same data folder.
+// Set before the single-copy lock, which lives in that folder.
+app.setPath('userData', path.join(app.getPath('appData'), 'clipboard-history'));
+
 // A second copy of the app quits at once, without touching the history.
 if (app.requestSingleInstanceLock()) app.whenReady().then(start);
 else app.quit();

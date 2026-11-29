@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
+const path = require('path');
 const { boot, sleep } = require('./helpers/electron-stub');
 
 test('saves copied text as text, once each, newest first', async () => {
@@ -140,4 +141,13 @@ test('pin and delete return the updated list', async () => {
   const s = await boot(picture);
   assert.strictEqual(s.handle['toggle-pin']({}, 2).find((i) => i.id === 2).pinned, true);
   assert.deepStrictEqual(s.handle['delete-item']({}, 1).map((i) => i.id), [2]);
+});
+
+// The installed app has a different name, but must find the same history.
+test('the data folder keeps its name, and is set before the single-copy lock', async () => {
+  const s = await boot();
+  assert.deepStrictEqual(s.appCalls, [
+    ['setPath', 'userData', path.join(s.dir, 'clipboard-history')],
+    ['lock'],
+  ]);
 });

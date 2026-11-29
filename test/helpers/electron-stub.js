@@ -20,7 +20,7 @@ async function boot({
   const s = {
     clip, png: null, handle: {}, on: {}, hidden: 0, appHidden: 0, visible: false,
     windowOptions: null, windowEvents: {}, workspaces: null, menu: null, shortcut: null,
-    warnings: [],
+    warnings: [], appCalls: [], dir,
   };
   class BrowserWindow {
     constructor(options) { s.windowOptions = options; this.webContents = { send() {} }; }
@@ -45,7 +45,9 @@ async function boot({
   });
   const electron = {
     app: {
-      getPath: () => dir, requestSingleInstanceLock: () => true, quit() {},
+      getPath: () => dir, quit() {},
+      setPath: (name, value) => { s.appCalls.push(['setPath', name, value]); },
+      requestSingleInstanceLock: () => { s.appCalls.push(['lock']); return true; },
       whenReady: () => Promise.resolve(), on() {}, dock: { hide() {} },
       hide: () => { s.appHidden++; },
     },
