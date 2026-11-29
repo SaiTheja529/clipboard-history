@@ -1,73 +1,31 @@
 const {
-  app, BrowserWindow, Tray, Menu, clipboard,
+  app, BrowserWindow, Tray, Menu, clipboard, ClipboardItem,
   globalShortcut, ipcMain, nativeImage,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { createHistory } = require('./src/history');
+const { createDecoder } = require('./src/image');
+const { createClipboardWatcher } = require('./src/clipboard-watcher');
+const screenshots = require('./src/screenshot-watcher');
 
-const MAX_UNPINNED = 100;
-const POLL_MS = 500;
 const SHORTCUT = 'CommandOrControl+Shift+H';
 
-let history = [];
-let lastText = '';
+let history, clipboardWatcher, screenshotWatcher;
 let tray, win;
-
-const dbFile = () => path.join(app.getPath('userData'), 'history.json');
-
-function load() {
-  try {
-    history = JSON.parse(fs.readFileSync(dbFile(), 'utf8'))
-      .filter(i => typeof i.text === 'string'); // skip broken entries
-  } catch { history = []; }
-}
-function save() {
-  fs.writeFileSync(dbFile(), JSON.stringify(history));
-}
-
-function addItem(text) {
-  const existing = history.find(i => i.text === text);
-  history = history.filter(i => i.text !== text);
-  history.unshift({
-    id: Date.now(),
-    text,
-    pinned: existing ? existing.pinned : false,
-    time: Date.now(),
-  });
-  const pinned = history.filter(i => i.pinned);
-  const rest = history.filter(i => !i.pinned).slice(0, MAX_UNPINNED);
-  history = [...pinned, ...rest].sort((a, b) => b.time - a.time);
-  save();
-}
-
-async function checkClipboard() {
-  try {
-    const text = await clipboard.readText();
-    if (text && text !== lastText) {
-      lastText = text;
-      addItem(text);
-    }
-  } catch (err) {
-    console.error('Could not check the clipboard:', err);
-  }
-  setTimeout(checkClipboard, POLL_MS); // next check starts after this one ends
-}
-
-async function watchClipboard() {
-  try { lastText = await clipboard.readText(); } // don't record what was there at startup
-  catch (err) { console.error('Could not read the clipboard:', err); }
-  setTimeout(checkClipboard, POLL_MS);
-}
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 420,
-    height: 520,
+    width: 760,
+    height: 490,
     show: false,
     frame: false,
     resizable: false,
     alwaysOnTop: true,
     skipTaskbar: true,
+    vibrancy: 'popover', // translucent Mac background
+    visualEffectState: 'active',
+    backgroundColor: '#00000000',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -81,7 +39,7 @@ function createWindow() {
 
 function toggleWindow() {
   if (win.isVisible()) {
-    win.hide();
+    dismissWindow();
   } else {
     win.center();
     win.webContents.send('refresh');
@@ -96,56 +54,127 @@ function dismissWindow() {
   if (process.platform === 'darwin') app.hide();
 }
 
-function createTray() {
-  tray = new Tray(nativeImage.createEmpty());
-  tray.setTitle('📋'); // emoji as the menu bar icon, no image file needed
-  tray.on('click', toggleWindow);
+function setMenu({ screenshotsAvailable }) {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Show history', click: toggleWindow },
-    { label: 'Clear history', click: () => { history = history.filter(i => i.pinned); save(); } },
+    { label: 'Clear history', click: () => history.clearUnpinned() },
     { type: 'separator' },
+    ...(screenshotsAvailable
+      ? []
+      : [{ label: 'Screenshots unavailable (no folder access)', enabled: false }]),
     { label: 'Quit', click: () => app.quit() },
   ]));
 }
 
+function createTray() {
+  tray = new Tray(nativeImage.createEmpty());
+  tray.setTitle('📋'); // emoji as the menu bar icon, no image file needed
+  tray.on('click', toggleWindow);
+  setMenu({ screenshotsAvailable: true });
+}
+
+async function watchScreenshots(decode) {
+  const { run, screenshotFolder, isScreenshot, createScreenshotWatcher } = screenshots;
+  const dir = await screenshotFolder({
+    exec: run, home: app.getPath('home'), desktop: app.getPath('desktop'),
+  });
+  screenshotWatcher = createScreenshotWatcher({
+    dir, history, decode, isScreenshot: (file) => isScreenshot(file, run),
+  });
+  if (await screenshotWatcher.start()) return;
+  console.warn(`Cannot read the screenshot folder ${dir}. Screenshots will not be recorded.`);
+  setMenu({ screenshotsAvailable: false });
+}
+
+// ---- What the popup sees ----
+
+// A stored image as a data URL, or null if the file can't be read.
+function dataUrl(name) {
+  try {
+    const type = name.endsWith('.jpg') ? 'jpeg' : 'png';
+    const bytes = fs.readFileSync(history.imagePath(name));
+    return `data:image/${type};base64,${bytes.toString('base64')}`;
+  } catch {
+    return null;
+  }
+}
+
+function toView({ id, type, text, pinned, time, width, height, source, thumb }) {
+  if (type === 'text') return { id, type, text, pinned, time };
+  return {
+    id, type, pinned, time, width, height,
+    text: source === 'screenshot' ? 'Screenshot' : 'Image',
+    thumbUrl: (thumb && dataUrl(thumb)) || undefined,
+  };
+}
+
+const viewItems = () => history.items().map(toView);
+
+async function putOnClipboard(item) {
+  if (item.type === 'text') return clipboard.writeText(item.text);
+  let bytes = fs.readFileSync(history.imagePath(item.file));
+  if (item.file.endsWith('.jpg')) bytes = nativeImage.createFromBuffer(bytes).toPNG();
+  const png = new Blob([bytes], { type: 'image/png' });
+  return clipboard.write([new ClipboardItem({ 'image/png': png })]);
+}
+
 // ---- IPC: messages from the UI ----
 
-ipcMain.handle('get-history', () => JSON.stringify(history));
+ipcMain.handle('get-history', viewItems);
+
+ipcMain.handle('get-image', (_e, id) => {
+  const item = history.get(id);
+  return item?.type === 'image' ? dataUrl(item.file) : null;
+});
 
 ipcMain.on('copy-item', async (_e, id) => {
-  const item = history.find(i => i.id === id);
+  const item = history.get(id);
   if (!item) return;
-  await clipboard.writeText(item.text);
+  try {
+    await clipboardWatcher.writeAndRemember(() => putOnClipboard(item));
+  } catch (err) {
+    console.error('Could not copy the item:', err.code || err.message);
+    return;
+  }
+  history.touch(id);
   dismissWindow();
 });
 
 ipcMain.handle('toggle-pin', (_e, id) => {
-  const item = history.find(i => i.id === id);
-  if (item) { item.pinned = !item.pinned; save(); }
-  return JSON.stringify(history);
+  history.togglePin(id);
+  return viewItems();
 });
 
 ipcMain.handle('delete-item', (_e, id) => {
-  history = history.filter(i => i.id !== id);
-  save();
-  return JSON.stringify(history);
+  history.remove(id);
+  return viewItems();
 });
 
 ipcMain.on('hide', dismissWindow);
 
 // ---- App lifecycle ----
-if (!app.requestSingleInstanceLock()) app.quit();
-
-app.whenReady().then(() => {
+function start() {
   if (process.platform === 'darwin') app.dock.hide(); // menu bar app only
-  load();
+  history = createHistory({ dir: app.getPath('userData') });
+  history.load();
+  const decode = createDecoder(nativeImage);
+  clipboardWatcher = createClipboardWatcher({ clipboard, decode, history });
   createWindow();
   createTray();
-  watchClipboard();
   if (!globalShortcut.register(SHORTCUT, toggleWindow)) {
     console.warn(`Could not register the shortcut ${SHORTCUT}. Another app may be using it.`);
   }
-});
+  clipboardWatcher.start();
+  watchScreenshots(decode).catch((err) => console.error('Screenshots failed:', err.message));
+}
+
+// A second copy of the app quits at once, without touching the history.
+if (app.requestSingleInstanceLock()) app.whenReady().then(start);
+else app.quit();
 
 app.on('window-all-closed', (e) => e.preventDefault()); // keep running in tray
-app.on('will-quit', () => globalShortcut.unregisterAll());
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
+  clipboardWatcher?.stop();
+  screenshotWatcher?.stop();
+});

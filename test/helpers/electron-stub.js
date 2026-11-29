@@ -8,37 +8,83 @@ const path = require('path');
 const MAIN = path.join(__dirname, '..', '..', 'main.js');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function boot({ saved, clip = 'before-start', registers = true } = {}) {
+async function boot({
+  saved, images = {}, clip = 'before-start', registers = true, screenshots = true,
+} = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cliptest-'));
-  const file = path.join(dir, 'history.json');
-  if (saved) fs.writeFileSync(file, JSON.stringify(saved));
-  const s = { clip, handle: {}, on: {}, hidden: 0, appHidden: 0, workspaces: null, warnings: [] };
+  if (saved) fs.writeFileSync(path.join(dir, 'history.json'), JSON.stringify(saved));
+  if (Object.keys(images).length) fs.mkdirSync(path.join(dir, 'images'));
+  for (const [name, content] of Object.entries(images)) {
+    fs.writeFileSync(path.join(dir, 'images', name), content);
+  }
+  const s = {
+    clip, png: null, handle: {}, on: {}, hidden: 0, appHidden: 0, visible: false,
+    windowOptions: null, windowEvents: {}, workspaces: null, menu: null, shortcut: null,
+    warnings: [],
+  };
   class BrowserWindow {
+    constructor(options) { s.windowOptions = options; this.webContents = { send() {} }; }
     loadFile() {}
-    on() {}
-    hide() { s.hidden++; }
+    on(event, handler) { s.windowEvents[event] = handler; }
+    isVisible() { return s.visible; }
+    center() {}
+    show() { s.visible = true; }
+    focus() {}
+    hide() { s.visible = false; s.hidden++; }
     setVisibleOnAllWorkspaces(...a) { s.workspaces = a; }
   }
+  class ClipboardItem {
+    constructor(data) { this.data = data; this.types = Object.keys(data); }
+    async getType(type) { return this.data[type]; }
+  }
+  const picture = (bytes) => ({
+    isEmpty: () => false,
+    getSize: () => ({ width: 10, height: 10 }),
+    resize: () => picture(Buffer.from('thumb')),
+    toPNG: () => Buffer.concat([Buffer.from('as-png:'), bytes]),
+  });
   const electron = {
     app: {
       getPath: () => dir, requestSingleInstanceLock: () => true, quit() {},
-      whenReady: () => Promise.resolve(), on() {}, dock: { hide() {} }, hide: () => { s.appHidden++; },
+      whenReady: () => Promise.resolve(), on() {}, dock: { hide() {} },
+      hide: () => { s.appHidden++; },
     },
     BrowserWindow,
-    Tray: class { setTitle() {} on() {} setContextMenu() {} },
+    ClipboardItem,
+    Tray: class { setTitle() {} on() {} setContextMenu(menu) { s.menu = menu; } },
     Menu: { buildFromTemplate: (t) => t },
     clipboard: {
+      has: async () => false,
       readText: async () => s.clip,
-      writeText: async (t) => { s.clip = t; },
+      writeText: async (t) => { s.clip = t; s.png = null; },
+      read: async () => (s.png
+        ? [new ClipboardItem({ 'image/png': new Blob([s.png]) })] : []),
+      write: async ([item]) => {
+        s.clip = '';
+        s.written = item.types;
+        s.png = Buffer.from(await (await item.getType('image/png')).arrayBuffer());
+      },
     },
-    globalShortcut: { register: () => registers, unregisterAll() {} },
+    globalShortcut: {
+      register: (_key, callback) => { s.shortcut = callback; return registers; },
+      unregisterAll() {},
+    },
     ipcMain: { handle: (c, f) => { s.handle[c] = f; }, on: (c, f) => { s.on[c] = f; } },
-    nativeImage: { createEmpty: () => ({}) },
+    nativeImage: { createEmpty: () => ({}), createFromBuffer: picture },
+  };
+  // Never watch the real screenshot folder from a test.
+  const screenshotModule = {
+    run: async () => '',
+    screenshotFolder: async () => dir,
+    isScreenshot: async () => false,
+    createScreenshotWatcher: () => ({ start: async () => screenshots, stop() {} }),
   };
   const realLoad = Module._load;
   const realWarn = console.warn;
-  Module._load = function (req, ...rest) {
-    return req === 'electron' ? electron : realLoad.call(this, req, ...rest);
+  Module._load = function (request, ...rest) {
+    if (request === 'electron') return electron;
+    if (request === './src/screenshot-watcher') return screenshotModule;
+    return realLoad.call(this, request, ...rest);
   };
   console.warn = (...a) => s.warnings.push(a.join(' '));
   delete require.cache[MAIN];
@@ -46,7 +92,7 @@ async function boot({ saved, clip = 'before-start', registers = true } = {}) {
   await sleep(50);
   Module._load = realLoad;
   console.warn = realWarn;
-  s.history = () => JSON.parse(s.handle['get-history']());
+  s.history = () => s.handle['get-history']();
   return s;
 }
 
