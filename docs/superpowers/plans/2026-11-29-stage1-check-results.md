@@ -53,3 +53,9 @@ A large TIFF picture left on the clipboard was too costly, so the app now reads 
 - 76 automated tests passed in 10 runs in a row. The 35 whole-app checks passed twice.
 - The strengthened duplicate-picture test fails when the protection is removed.
 - The test pictures were made up. A real photo from Photos or Preview was not tried.
+
+## Popup jumping to another screen (2026-11-29)
+
+- **Seen** in the installed app, over full-screen Chrome and VS Code: the app became the front app, the popup showed for up to about a second, and macOS moved to another screen or the Desktop.
+- **Fix:** the popup is now a panel, and the app no longer hides itself on closing.
+- **Checked:** 78 automated tests pass. The real app code over a temporary full-screen window opened, took typing and closed, and never became the front app. That temporary window did not show the fault with the old popup either, so the installed app must be checked by hand.

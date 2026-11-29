@@ -75,6 +75,7 @@ The three stages, in order:
 - Enter, double-click, the Copy button or Cmd+1 to Cmd+9 puts the item on the clipboard, closes the popup and returns to your previous app. This does not create a duplicate item.
 - Cmd+P pins or unpins. Cmd+Delete deletes the selected item.
 - Cmd+Shift+H again, or Escape, closes the popup and returns to your previous app.
+- The popup is a floating panel: it opens over the app you are in, including a full-screen one, without taking over from it. *Changed after installing: an ordinary window activated this app, and macOS jumped to another screen.*
 - An empty list says what to do: copy something, or try another search word.
 
 ### Look and speed

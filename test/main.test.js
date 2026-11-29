@@ -40,17 +40,25 @@ test('popup is allowed over full-screen apps', async () => {
   assert.deepStrictEqual(s.workspaces, [true, { visibleOnFullScreen: true }]);
 });
 
-test('choosing an item hands focus back to the previous app', { skip: process.platform !== 'darwin' }, async () => {
+// A panel never takes over from the app you are in, so the app must not hide itself:
+// only the popup closes, and your screen stays where it is.
+test('choosing an item closes only the popup', async () => {
   const s = await boot({ saved: [{ id: 1, text: 'old one', pinned: false, time: 1 }] });
   await s.on['copy-item']({}, 1);
-  assert.strictEqual(s.appHidden, 1);
+  assert.strictEqual(s.hidden, 1);
+  assert.strictEqual(s.appHidden, 0);
 });
 
-test('Escape closes the popup and hands focus back', { skip: process.platform !== 'darwin' }, async () => {
+test('Escape closes only the popup', async () => {
   const s = await boot();
   s.on['hide']({});
   assert.strictEqual(s.hidden, 1);
-  assert.strictEqual(s.appHidden, 1);
+  assert.strictEqual(s.appHidden, 0);
+});
+
+test('the popup is a panel, which opens without taking over from your app', async () => {
+  const s = await boot();
+  assert.strictEqual(s.windowOptions.type, 'panel');
 });
 
 const picture = {
@@ -96,13 +104,13 @@ test('a saved JPEG is put on the clipboard as PNG', async () => {
   assert.strictEqual(s.png.toString(), 'as-png:jpeg');
 });
 
-test('pressing the shortcut again closes and returns focus', { skip: process.platform !== 'darwin' }, async () => {
+test('pressing the shortcut again closes only the popup', async () => {
   const s = await boot();
   s.shortcut();
   assert.strictEqual(s.visible, true);
   s.shortcut();
   assert.strictEqual(s.visible, false);
-  assert.strictEqual(s.appHidden, 1);
+  assert.strictEqual(s.appHidden, 0);
 });
 
 test('clicking elsewhere only hides the popup', async () => {

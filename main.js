@@ -20,6 +20,9 @@ function createWindow() {
     width: 760,
     height: 490,
     show: false,
+    // A panel floats over the app you are in, even full screen, without taking over from it.
+    // An ordinary window activates this app, and macOS can then jump to another screen.
+    type: 'panel',
     frame: false,
     resizable: false,
     alwaysOnTop: true,
@@ -40,19 +43,13 @@ function createWindow() {
 
 function toggleWindow() {
   if (win.isVisible()) {
-    dismissWindow();
+    win.hide();
   } else {
     win.center();
     win.webContents.send('refresh');
     win.show();
     win.focus();
   }
-}
-
-// Close the popup and give focus back to the app you came from
-function dismissWindow() {
-  win.hide();
-  if (process.platform === 'darwin') app.hide();
 }
 
 function setMenu({ screenshotsAvailable }) {
@@ -138,7 +135,7 @@ ipcMain.on('copy-item', async (_e, id) => {
     return;
   }
   history.touch(id);
-  dismissWindow();
+  win.hide();
 });
 
 ipcMain.handle('toggle-pin', (_e, id) => {
@@ -151,7 +148,7 @@ ipcMain.handle('delete-item', (_e, id) => {
   return viewItems();
 });
 
-ipcMain.on('hide', dismissWindow);
+ipcMain.on('hide', () => win.hide());
 
 // ---- App lifecycle ----
 function start() {
