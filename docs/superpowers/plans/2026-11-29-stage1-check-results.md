@@ -19,3 +19,19 @@
 
 - A real password manager's copy. It was not opened.
 - A screenshot taken during the experiments: the terminal lacks screen recording access, so existing screenshots were used instead.
+
+## Whole-app check (2026-11-29)
+
+- **Automated tests:** 61 pass, 0 fail.
+- **Backup:** `history.json` was copied to `history.before-stage1.json` in the app's data folder before the new version used it.
+- **Real Electron, separate data folder, stand-in Desktop:** 35 of 35 checks passed. Covered: recording text, images and screenshots; skipping a marked secret; ignoring unmarked pictures; leaving the folder untouched; every key, button and filter; single and double click; returning to the previous app; no duplicate after copying from history; the 50-image limit; no page errors.
+- **Speed:** with a full history, the list reached the popup in 3 ms. Drawing time was not measured.
+- **Look:** light and dark screenshots compared with mockup B. The translucent blur does not show in captured screenshots.
+
+## Still to check by hand
+
+- The physical Cmd+Shift+H press, and pasting with Cmd+V into another app.
+- A real Cmd+Shift+4 screenshot, including the folder access prompt.
+- "Copy Image" in a browser.
+- A real password manager copy.
+- The translucent background, and the popup over a full-screen app.
